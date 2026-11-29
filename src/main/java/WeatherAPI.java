@@ -10,6 +10,10 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.List;
 import java.time.Duration;
 
 /** Looks up city coordinates using the Open-Meteo Geocoding API. */
@@ -62,14 +66,16 @@ public class WeatherAPI {
         return new double[] {latitude, longitude};
     }
 
-    /** Returns the current weather response as raw JSON for the given coordinates. */
+    /** Returns current conditions and a seven-day daily forecast as raw JSON. */
     public String getCurrentWeatherJson(double latitude, double longitude)
             throws IOException, InterruptedException {
         String url = "https://api.open-meteo.com/v1/forecast?latitude="
                 + latitude + "&longitude=" + longitude
                 + "&current=temperature_2m,apparent_temperature,precipitation,"
                 + "weather_code,wind_speed_10m"
-                + "&temperature_unit=fahrenheit&wind_speed_unit=mph";
+                + "&daily=temperature_2m_max,temperature_2m_min,weather_code"
+                + "&temperature_unit=fahrenheit&wind_speed_unit=mph"
+                + "&timezone=auto&forecast_days=7";
 
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create(url))
@@ -102,6 +108,76 @@ public class WeatherAPI {
 
         return new WeatherData(
                 temperature, apparentTemperature, conditions, windSpeed, precipitation);
+    }
+
+    /** Parses the seven daily high/low temperatures and conditions from the response. */
+    public List<DailyForecast> parseDailyForecast(String weatherJson) throws IOException {
+        JsonObject response = parseObject(weatherJson, "Weather");
+        JsonElement dailyElement = response.get("daily");
+        if (dailyElement == null || !dailyElement.isJsonObject()) {
+            throw new IOException("Weather response is missing the daily forecast.");
+        }
+        JsonObject daily = dailyElement.getAsJsonObject();
+        JsonArray dates = getRequiredArray(daily, "time");
+        JsonArray highs = getRequiredArray(daily, "temperature_2m_max");
+        JsonArray lows = getRequiredArray(daily, "temperature_2m_min");
+        JsonArray weatherCodes = getRequiredArray(daily, "weather_code");
+
+        if (dates.size() != 7 || highs.size() != 7 || lows.size() != 7
+                || weatherCodes.size() != 7) {
+            throw new IOException("Weather response did not contain seven complete forecast days.");
+        }
+
+        List<DailyForecast> forecast = new ArrayList<>(7);
+        for (int i = 0; i < 7; i++) {
+            JsonElement dateElement = dates.get(i);
+            if (!dateElement.isJsonPrimitive()
+                    || !dateElement.getAsJsonPrimitive().isString()) {
+                throw new IOException("Weather response contains an invalid forecast date.");
+            }
+
+            LocalDate date;
+            try {
+                date = LocalDate.parse(dateElement.getAsString());
+            } catch (DateTimeParseException e) {
+                throw new IOException("Weather response contains an invalid forecast date.", e);
+            }
+
+            double high = getArrayNumber(highs, i, "temperature_2m_max");
+            double low = getArrayNumber(lows, i, "temperature_2m_min");
+            int weatherCode = getArrayInteger(weatherCodes, i, "weather_code");
+            forecast.add(new DailyForecast(date, high, low, getWeatherDescription(weatherCode)));
+        }
+        return forecast;
+    }
+
+    private JsonArray getRequiredArray(JsonObject object, String field) throws IOException {
+        JsonElement value = object.get(field);
+        if (value == null || !value.isJsonArray()) {
+            throw new IOException("Weather response is missing daily data for '" + field + "'.");
+        }
+        return value.getAsJsonArray();
+    }
+
+    private double getArrayNumber(JsonArray values, int index, String field) throws IOException {
+        JsonElement value = values.get(index);
+        if (value == null || value.isJsonNull() || !value.isJsonPrimitive()
+                || !value.getAsJsonPrimitive().isNumber()) {
+            throw new IOException("Weather response contains invalid daily data for '" + field + "'.");
+        }
+        double number = value.getAsDouble();
+        if (!Double.isFinite(number)) {
+            throw new IOException("Weather response contains invalid daily data for '" + field + "'.");
+        }
+        return number;
+    }
+
+    private int getArrayInteger(JsonArray values, int index, String field) throws IOException {
+        double value = getArrayNumber(values, index, field);
+        if (value != Math.rint(value) || value < Integer.MIN_VALUE || value > Integer.MAX_VALUE) {
+            throw new IOException("Weather response contains invalid daily data for '" + field + "'.");
+        }
+        return (int) value;
     }
 
     private void ensureSuccessfulResponse(HttpResponse<String> response, String service)

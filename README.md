@@ -1,6 +1,6 @@
 # CLIMate
 
-CLIMate is a Java command-line app that checks current weather for a city and recommends what to wear.
+CLIMate is a Java command-line app that checks current weather, recommends what to wear, and shows a seven-day forecast for a city.
 
 ## The Problem
 
@@ -8,7 +8,7 @@ Weather apps show conditions, but deciding what to wear still takes a little int
 
 ## How It Works
 
-Enter a city in the terminal. CLIMate looks up its coordinates with the Open-Meteo Geocoding API, requests current conditions from the Open-Meteo Forecast API, parses the JSON response with Gson, and prints the weather and a recommendation. The prompt repeats so you can check more cities; type `exit` or `quit` to finish.
+Enter a city in the terminal. CLIMate looks up its coordinates with the Open-Meteo Geocoding API, requests current conditions and seven days of daily highs, lows, and weather codes from the Open-Meteo Forecast API, parses the JSON response with Gson, and prints the weather, a clothing recommendation, and the forecast. The prompt repeats so you can check more cities; type `exit` or `quit` to finish.
 
 ![CLIMate system diagram](CLIMate%20Diagram.png)
 
@@ -56,7 +56,7 @@ Enter a city in the terminal. CLIMate looks up its coordinates with the Open-Met
 
 ### Example
 
-Weather values change with location and time. These Chicago values were returned during a live run while preparing this README:
+Weather values change with location and time. This example shows the output format:
 
 ```text
 ========================================
@@ -78,6 +78,15 @@ City: Chicago
 
   What to wear
   Wear a warm coat and layers.
+
+  7-Day Forecast (High / Low)
+  Sat, Nov 28  42.0 / 31.0 °F  Overcast
+  Sun, Nov 29  45.0 / 33.0 °F  Mainly clear
+  Mon, Nov 30  48.0 / 36.0 °F  Partly cloudy
+  Tue, Dec 1   51.0 / 39.0 °F  Overcast
+  Wed, Dec 2   47.0 / 35.0 °F  Slight rain
+  Thu, Dec 3   43.0 / 32.0 °F  Partly cloudy
+  Fri, Dec 4   40.0 / 29.0 °F  Clear sky
 ----------------------------------------
 
 City: exit
@@ -92,7 +101,7 @@ Goodbye!
 - [x] Recommend clothing based on how the weather feels, with rain, snow, thunderstorm, and wind advice.
 - [x] Handle unknown cities and report weather lookup errors.
 - [ ] Save user location preferences to a local configuration file.
-- [ ] Add a multi-day weekly weather trend summary.
+- [x] Show a seven-day forecast with daily high and low temperatures and conditions.
 - [ ] Add desktop alerts for severe weather warnings.
 
 ## Demo

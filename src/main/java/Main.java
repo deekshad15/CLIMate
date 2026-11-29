@@ -1,4 +1,7 @@
 import java.io.IOException;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.Locale;
 import java.util.Scanner;
 
 /** Starts the CLIMate command-line application. */
@@ -41,7 +44,8 @@ public class Main {
                 String weatherJson = weatherAPI.getCurrentWeatherJson(
                         coordinates[0], coordinates[1]);
                 WeatherData weather = weatherAPI.parseCurrentWeather(weatherJson);
-                printWeather(city, weather, recommender);
+                List<DailyForecast> forecast = weatherAPI.parseDailyForecast(weatherJson);
+                printWeather(city, weather, forecast, recommender);
             } catch (IOException e) {
                 System.out.println("Weather lookup failed: " + e.getMessage());
                 System.out.println("Please try again.");
@@ -58,6 +62,7 @@ public class Main {
     }
 
     private static void printWeather(String city, WeatherData weather,
+                                     List<DailyForecast> forecast,
                                      ClothingRecommender recommender) {
         System.out.println("\n----------------------------------------");
         System.out.println(" Weather for " + city);
@@ -69,6 +74,13 @@ public class Main {
         System.out.printf("  Precipitation:    %.1f mm%n", weather.getPrecipitation());
         System.out.println("\n  What to wear");
         System.out.println("  " + recommender.getRecommendation(weather));
+        System.out.println("\n  7-Day Forecast (High / Low)");
+        DateTimeFormatter dateFormat = DateTimeFormatter.ofPattern("EEE, MMM d", Locale.US);
+        for (DailyForecast day : forecast) {
+            System.out.printf("  %-11s %5.1f / %5.1f °F  %s%n",
+                    day.getDate().format(dateFormat), day.getHighTemperature(),
+                    day.getLowTemperature(), day.getConditions());
+        }
         System.out.println("----------------------------------------");
     }
 }
