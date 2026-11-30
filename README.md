@@ -106,7 +106,7 @@ Goodbye!
 
 ## Demo
 
-Video walkthrough: not published yet.
+Video walkthrough: (https://youtu.be/9yv5m-2_1-0)
 
 ## Author
 
